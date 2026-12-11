@@ -143,6 +143,115 @@ class PasswordResetTest extends TestCase
         $this->assertTrue(Hash::check('password', $user->fresh()->password));
     }
 
+    public function test_the_generic_responses_resolve_from_the_container_as_fortify_requests_them(): void
+    {
+        foreach ([
+            \Laravel\Fortify\Contracts\SuccessfulPasswordResetLinkRequestResponse::class,
+            \Laravel\Fortify\Contracts\FailedPasswordResetLinkRequestResponse::class,
+        ] as $contract) {
+            $this->assertInstanceOf(\App\Http\Responses\GenericPasswordResetLinkResponse::class, app($contract, ['status' => 'passwords.sent']));
+            $this->assertInstanceOf(\App\Http\Responses\GenericPasswordResetLinkResponse::class, app($contract));
+        }
+    }
+
+    public function test_known_and_unknown_emails_get_an_identical_public_response(): void
+    {
+        Notification::fake();
+        $user = User::factory()->admin()->create();
+
+        $known = $this->from('/forgot-password')->post('/forgot-password', ['email' => $user->email]);
+        $unknown = $this->from('/forgot-password')->post('/forgot-password', ['email' => 'nadie@example.test']);
+
+        foreach ([$known, $unknown] as $response) {
+            $response->assertRedirect('/forgot-password')->assertSessionHasNoErrors();
+        }
+        $this->assertSame($known->getStatusCode(), $unknown->getStatusCode());
+        $this->assertSame($known->headers->get('Location'), $unknown->headers->get('Location'));
+        $this->assertSame(
+            'Si el correo corresponde a una cuenta, recibirás un enlace para restablecer la contraseña.',
+            session('status'),
+        );
+    }
+
+    public function test_the_response_to_a_throttled_request_does_not_reveal_the_account_either(): void
+    {
+        Notification::fake();
+        $user = User::factory()->admin()->create();
+
+        $this->post('/forgot-password', ['email' => $user->email]);
+        $throttled = $this->from('/forgot-password')->post('/forgot-password', ['email' => $user->email]);
+
+        $throttled->assertSessionHasNoErrors()->assertSessionHas('status');
+    }
+
+    public function test_the_reset_mail_does_not_contain_the_password_or_its_hash(): void
+    {
+        Notification::fake();
+        $plain = 'clave-actual-exclusiva-del-test-9X7';
+        $user = User::factory()->admin()->create(['password' => $plain]);
+        $hash = $user->fresh()->password;
+        $this->assertNotSame($plain, $hash);
+
+        $this->post('/forgot-password', ['email' => $user->email]);
+
+        Notification::assertSentTo($user, ResetPassword::class, function (ResetPassword $notification) use ($user, $plain, $hash) {
+            $mail = $notification->toMail($user);
+            $body = implode("\n", [...$mail->introLines, ...$mail->outroLines, $mail->actionUrl, $mail->actionText]);
+
+            return str_contains($body, '/reset-password/'.$notification->token)
+                && ! str_contains($body, $plain)
+                && ! str_contains($body, $hash);
+        });
+    }
+
+    public function test_the_stored_token_is_hashed_and_the_plain_token_is_only_in_the_mail(): void
+    {
+        $user = User::factory()->admin()->create();
+        $token = $this->requestResetToken($user);
+
+        $stored = DB::table('password_reset_tokens')->where('email', $user->email)->value('token');
+
+        $this->assertNotSame($token, $stored);
+        $this->assertTrue(Hash::check($token, $stored));
+    }
+
+    public function test_a_token_for_one_account_cannot_reset_another(): void
+    {
+        $user = User::factory()->admin()->create();
+        $other = User::factory()->create();
+        $token = $this->requestResetToken($user);
+
+        $this->resetPassword($other, $token)->assertSessionHasErrors('email');
+
+        $this->assertTrue(Hash::check('password', $other->fresh()->password));
+    }
+
+    public function test_the_password_confirmation_must_match(): void
+    {
+        $user = User::factory()->admin()->create();
+        $token = $this->requestResetToken($user);
+
+        $this->post('/reset-password', [
+            'token' => $token,
+            'email' => $user->email,
+            'password' => self::NEW_PASSWORD,
+            'password_confirmation' => 'otra-distinta-123456',
+        ])->assertSessionHasErrors('password');
+
+        $this->assertTrue(Hash::check('password', $user->fresh()->password));
+    }
+
+    public function test_a_password_of_exactly_twelve_characters_is_accepted_and_eleven_is_not(): void
+    {
+        $user = User::factory()->admin()->create();
+        $token = $this->requestResetToken($user);
+
+        $this->resetPassword($user, $token, str_repeat('a', 11))->assertSessionHasErrors('password');
+        $this->resetPassword($user, $token, str_repeat('a', 12))->assertSessionHasNoErrors();
+
+        $this->assertTrue(Hash::check(str_repeat('a', 12), $user->fresh()->password));
+    }
+
     public function test_a_weak_password_is_rejected(): void
     {
         $user = User::factory()->admin()->create();

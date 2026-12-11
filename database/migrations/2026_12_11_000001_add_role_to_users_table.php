@@ -9,17 +9,44 @@ return new class extends Migration
 {
     public function up(): void
     {
+        // El administrador se decide antes de tocar la tabla: si es ambiguo, se aborta sin cambios.
+        $adminId = $this->resolveAdminId();
+
         Schema::table('users', function (Blueprint $table): void {
             $table->string('role', 32)->nullable()->after('password');
         });
 
-        // Hoy existe un único administrador: se le asigna el rol para no perder el acceso al desplegar.
-        $adminEmail = strtolower((string) config('monitoring.admin_email'));
-        $updated = DB::table('users')->whereRaw('lower(email) = ?', [$adminEmail])->update(['role' => 'admin']);
-
-        if ($updated === 0 && DB::table('users')->count() === 1) {
-            DB::table('users')->update(['role' => 'admin']);
+        if ($adminId !== null) {
+            DB::table('users')->where('id', $adminId)->update(['role' => 'admin']);
         }
+    }
+
+    /**
+     * Devuelve el id del administrador, null si no hay usuarios, o lanza una excepción si no es identificable.
+     * Un usuario es administrador solo si su correo coincide con monitoring.admin_email; la existencia de una única cuenta no basta.
+     */
+    private function resolveAdminId(): ?int
+    {
+        $users = DB::table('users')->select('id', 'email')->get();
+
+        if ($users->isEmpty()) {
+            return null;
+        }
+
+        $adminEmail = strtolower(trim((string) config('monitoring.admin_email')));
+        $matches = $adminEmail === ''
+            ? collect()
+            : $users->filter(fn (object $user): bool => strtolower($user->email) === $adminEmail);
+
+        if ($matches->count() === 1) {
+            return (int) $matches->first()->id;
+        }
+
+        throw new \RuntimeException(
+            'No se puede identificar al administrador de forma inequívoca ('.$users->count().' usuarios, '
+            .$matches->count().' coinciden con ADMIN_EMAIL). Defina ADMIN_EMAIL con el correo del administrador '
+            .'y vuelva a ejecutar la migración; no se ha modificado la tabla users.'
+        );
     }
 
     public function down(): void

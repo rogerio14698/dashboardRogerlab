@@ -47,7 +47,13 @@ Las pruebas automáticas usan `Notification::fake()` y no envían correo real.
 
 ## Pasos manuales al desplegar esta fase
 
-1. Revisar y ejecutar a mano la migración `2026_12_11_000001_add_role_to_users_table.php`. Asigna `admin` al usuario cuyo correo coincide con `ADMIN_EMAIL` o, si no coincide ninguno y solo hay un usuario, a ese. **Si no se ejecuta o no asigna el rol, nadie podrá usar el panel** (todo devuelve `403`).
+1. Revisar y ejecutar a mano la migración `2026_12_11_000001_add_role_to_users_table.php`:
+   - Si exactamente un usuario coincide con `ADMIN_EMAIL` (sin distinguir mayúsculas), ese usuario recibe `admin`.
+   - Si no hay usuarios, se añade la columna sin asignar ningún administrador.
+   - Si hay usuarios pero no hay exactamente una coincidencia (ninguna, varias o `ADMIN_EMAIL` vacío), la migración **aborta antes de modificar la tabla** con un mensaje que pide definir `ADMIN_EMAIL`.
+   - El rol nunca se concede automáticamente por ser el único usuario, ni por defecto.
+
+   Si la migración no se ejecuta o no asigna el rol, nadie podrá usar el panel (todo devuelve `403`).
 2. Comprobar `SELECT email, role FROM users` y, si hace falta, asignar el rol manualmente.
 3. Fijar `SESSION_SECURE_COOKIE=true` y `SESSION_DRIVER=database` si el sitio se sirve solo por HTTPS.
 4. Ejecutar `php artisan optimize:clear` y volver a cachear configuración tras el despliegue.
