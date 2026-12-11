@@ -8,11 +8,12 @@ return [
             'path' => env('BACKUP_WEB_PATH', '/var/www'),
             'type' => 'directory',
         ],
-        'mysql' => [
-            'label' => 'Datos de MySQL',
-            'description' => 'Archivos persistentes de MySQL.',
-            'path' => env('BACKUP_MYSQL_PATH', '/var/lib/mysql'),
-            'type' => 'directory',
+        'database' => [
+            'label' => 'Base de datos (volcado lógico)',
+            'description' => 'Volcado consistente con mariadb-dump; no se copian los ficheros activos del motor.',
+            'path' => null,
+            'display' => 'mariadb-dump (BACKUP_DB_*)',
+            'type' => 'database',
         ],
         'docker' => [
             'label' => 'Volúmenes de Docker',
@@ -73,6 +74,18 @@ return [
     'storage_path' => storage_path('app/private/backups'),
     'projects_path' => env('BACKUP_WEB_PATH', '/var/www'),
     'max_size_mb' => (int) env('BACKUP_MAX_SIZE_MB', 4096),
+    // Retención: se borran los backups generados con más de retention_days, conservando siempre los keep_last más recientes.
+    'retention_days' => (int) env('BACKUP_RETENTION_DAYS', 30),
+    'keep_last' => (int) env('BACKUP_KEEP_LAST', 3),
+    'database' => [
+        'binary' => env('BACKUP_DB_DUMP_BINARY', 'mariadb-dump'),
+        'host' => env('BACKUP_DB_HOST', env('DB_HOST', '127.0.0.1')),
+        'port' => (int) env('BACKUP_DB_PORT', env('DB_PORT', 3306)),
+        'name' => env('BACKUP_DB_NAME', env('DB_DATABASE')),
+        // Usuario dedicado con permisos mínimos de lectura; no se reutilizan las credenciales de la aplicación.
+        'username' => env('BACKUP_DB_USERNAME'),
+        'password' => env('BACKUP_DB_PASSWORD'),
+    ],
     'google_drive' => [
         'client_id' => env('GOOGLE_DRIVE_CLIENT_ID', env('ID_CLIENTE_GOOGLECLOUD')),
         'client_secret' => env('GOOGLE_DRIVE_CLIENT_SECRET', env('SECRET_CLIENTE_GOOGLECLOUD')),

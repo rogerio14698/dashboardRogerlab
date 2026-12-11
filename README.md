@@ -60,10 +60,12 @@ Solo se listan los nombres; los valores van en `.env` y nunca en el repositorio.
 | Aplicación y base de datos | `APP_*`, `DB_*`, `SESSION_*`, `QUEUE_CONNECTION`, `CACHE_STORE` |
 | Administrador inicial | `ADMIN_NAME`, `ADMIN_EMAIL`, `ADMIN_PASSWORD` |
 | Monitorización | `SERVER_IP`, `MONITORED_SUBDOMAINS`, `ALERT_RAM_THRESHOLD`, `ALERT_DISK_THRESHOLD`, `ALERT_COOLDOWN_MINUTES` |
-| Docker | `DOCKER_SOCKET` |
+| Docker | `DOCKER_SOCKET`, `DOCKER_PROTECTED_CONTAINERS` |
 | n8n | `N8N_BASE_URL`, `N8N_API_KEY` |
-| Cloudflare | `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ZONE_ID` |
-| Backup | `BACKUP_WEB_PATH`, `BACKUP_MYSQL_PATH`, `BACKUP_DOCKER_VOLUMES_PATH`, `BACKUP_SSL_PATH`, `BACKUP_CRON_PATH`, `BACKUP_CRONTAB_PATH`, `BACKUP_USER_CRONTABS_PATH`, `BACKUP_PASSWD_PATH`, `BACKUP_SSH_PATH`, `BACKUP_MAX_SIZE_MB` |
+| Cloudflare | `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ZONE_ID`, `CLOUDFLARE_ALLOWED_ZONES` |
+| OVHcloud | `OVH_ENDPOINT`, `OVH_APPLICATION_KEY`, `OVH_APPLICATION_SECRET`, `OVH_CONSUMER_KEY` |
+| Backup | `BACKUP_DB_*` (volcado lógico), `BACKUP_RETENTION_DAYS`, `BACKUP_KEEP_LAST`, `BACKUP_WEB_PATH`, `BACKUP_DOCKER_VOLUMES_PATH`, `BACKUP_SSL_PATH`, `BACKUP_CRON_PATH`, `BACKUP_CRONTAB_PATH`, `BACKUP_USER_CRONTABS_PATH`, `BACKUP_PASSWD_PATH`, `BACKUP_SSH_PATH`, `BACKUP_MAX_SIZE_MB` |
+| Alertas y retención | `UPTIME_FAILURE_THRESHOLD`, `MONITOR_DISK_PATHS`, `RETENTION_*_DAYS` (ver [.env.example](.env.example)) |
 | Google Drive (solo estado, ver Backup) | `GOOGLE_DRIVE_CLIENT_ID`, `GOOGLE_DRIVE_CLIENT_SECRET`, `GOOGLE_DRIVE_FOLDER_ID`, `GOOGLE_DRIVE_REFRESH_TOKEN` |
 
 `GITHUB_DEPLOY_SECRET` ya no se usa. Si existe en algún `.env`, debe retirarse (ver [docs/despliegue-manual.md](docs/despliegue-manual.md)). Las variables `GESTOR_DB_*` y `GESTOR_UPLOAD_BASE_PATH` del antiguo Gestor de contenido tampoco se usan y pueden retirarse del `.env` del servidor.
@@ -79,7 +81,7 @@ Solo se listan los nombres; los valores van en `.env` y nunca en el repositorio.
   - `N8n`: cliente REST autenticado con `N8N_API_KEY`.
   - `Alerts`: fingerprint, cooldown y notificación por correo.
   - `Backup`: fuentes, ZIP, nombres, subidas y descargas.
-- **Tareas periódicas** (`routes/console.php`): `monitor:system` (1 min), `monitor:uptime` (5 min), `monitor:seo` (15 min), `monitor:docker` (5 min) y `monitor:n8n` (10 min). Guardan instantáneas en base de datos que el panel lee después.
+- **Tareas periódicas** (`routes/console.php`): `monitor:system` (1 min), `monitor:uptime` (5 min), `monitor:seo` (15 min), `monitor:docker` (5 min) y `monitor:n8n` (10 min), más `monitor:prune` (04:00, retención del histórico) y `backup:prune` (04:30, retención de backups). Los comandos `monitor:system` y `monitor:uptime` generan alertas por correo (RAM, disco, subdominio caído). Guardan instantáneas en base de datos que el panel lee después.
 - **Colas**: `app/Jobs/CreateBackup.php` genera los backups fuera de la petición HTTP.
 - **Frontend**: Blade + SCSS (`resources/scss`) + TypeScript (`resources/ts`) compilados con Vite. No se usa Inertia, React ni Tailwind.
 - **Autenticación**: Laravel Fortify gestiona login, logout y recuperación de contraseña (`config/fortify.php`; vistas en `resources/views/auth`). Solo está habilitada la recuperación de contraseña; perfil, 2FA y passkeys están desactivados.
@@ -91,11 +93,13 @@ Solo se listan los nombres; los valores van en `.env` y nunca en el repositorio.
 | --- | --- | --- |
 | Inicio | `/dashboard` | Accesos a los módulos; la actividad reciente está vacía. |
 | Métricas | `/metrics` | Resumen de las últimas instantáneas guardadas por los comandos `monitor:*`. |
-| Sistema, Docker, Uptime, SEO, n8n | `/system-metrics`, `/docker`, `/uptime`, `/seo`, `/n8n` | Solo lectura de las últimas instantáneas. Docker no ofrece acciones desde la interfaz. |
-| Domains | `/domains` | Solo consulta de los registros `A` y `CNAME` de **una** zona (`CLOUDFLARE_ZONE_ID`). La gestión CRUD está pendiente. |
+| Sistema, Docker, Uptime, SEO, n8n | `/system-metrics`, `/docker`, `/uptime`, `/seo`, `/n8n` | Lectura de las últimas instantáneas. Docker permite iniciar, detener y reiniciar contenedores (`docker.manage`, confirmación en dos pasos, auditoría previa obligatoria; protección por etiqueta `rogerlab.protected=true` y `DOCKER_PROTECTED_CONTAINERS` —todos los nombres, sin distinguir mayúsculas—; la detección por hostname del propio panel no es fiable; solo sobre la última captura). |
+| Domains | `/domains` | Gestión de registros DNS A, AAAA, CNAME, MX y TXT en las zonas autorizadas (edición con `PATCH`, tipo inmutable, otros tipos en solo lectura), con paginación, validación, borrado con página de confirmación y nombre escrito, y auditoría. El token necesita Zone · Read. Requiere `cloudflare.manage` para escribir. |
+| OVHcloud | `/ovh` | Estado del VPS y servicios; reinicio con `ovh.manage`, confirmación escrita y límite de frecuencia. |
 | Database | `/data-base` | Explorador de MariaDB con alta, edición y borrado de filas con clave primaria. |
-| Backup | `/backup` | Generación en cola, descarga y subida de ZIP. No hay restauración. |
-| Usuarios, permisos, auditoría | — | No implementado. |
+| Backup | `/backup` | Generación en cola con volcado lógico de la base de datos, verificación de integridad (ZIP + SHA-256), descarga, subida y retención. **No hay restauración automática**: ver [docs/backups.md](docs/backups.md). |
+| Auditoría | tabla `activity_logs` | Solo alta desde la aplicación; intento previo obligatorio y resultado enlazado en Docker, Cloudflare, OVH y backups (sin secretos). No hay pantalla de consulta ni purga por defecto. |
+| Usuarios y roles | — | No implementado: un único rol `admin`. |
 
 ## Backup
 
@@ -146,10 +150,11 @@ El despliegue es **exclusivamente manual**. No existen webhooks, rutas HTTP ni t
 
 ## Limitaciones conocidas
 
-- Sin Cloudflare CRUD y sin auditoría de actividad. Existe un único rol (`admin`); no hay interfaz para gestionar usuarios ni roles.
-- Los backups copian directamente `BACKUP_MYSQL_PATH` si se selecciona esa fuente: no es una copia consistente de MariaDB en caliente. Falta un volcado lógico.
+- La auditoría solo se guarda en base de datos (sin pantalla de consulta). Solo existe el rol `admin`; un usuario sin rol o con un rol no definido no tiene ningún permiso. No hay interfaz para gestionar usuarios ni roles.
 - No hay restauración de backups.
-- Los comandos `monitor:*` no tienen política de retención: las tablas históricas crecen sin límite.
+- CPU y discos se leen del host Linux; sin `/proc` (p. ej. Windows) se muestran como «Sin datos». La red no se recopila todavía.
+- Los bloqueos (reinicio OVH, verificación y creación de backups, `withoutOverlapping` del scheduler) usan la caché: con `CACHE_STORE=database` hacen falta las tablas `cache` y `cache_locks` (migración `0001_01_01_000001_create_cache_table`). Si no hay bloqueo, esas operaciones **no se ejecutan**. Comprobar con `php artisan ops:check-locks`.
+- Las integraciones OVH y Cloudflare, el volcado con `mariadb-dump` y el correo SMTP no se han probado contra servicios reales (ver [docs/validacion-final.md](docs/validacion-final.md)).
 - Fortify mantiene registradas las rutas `user/confirm-password` y `user/confirmed-password-status` (requieren sesión) sin pantalla propia. 2FA, passkeys, cambio de contraseña y edición de perfil están desactivados hasta que tengan interfaz.
 - Los mensajes de error de autenticación (credenciales, bloqueo, token) son los de Laravel en inglés; la interfaz está en español.
 - El módulo Database excluye los esquemas internos de MariaDB y la base de datos del propio dashboard (la de la conexión activa de Laravel, `App\Domain\Database\DatabaseAccess`), pero puede explorar y editar el resto de bases visibles para el usuario de MariaDB, que no tiene lista de tablas permitidas. Editar y eliminar filas exige una clave primaria de una sola columna (las tablas con clave compuesta o sin clave son de solo lectura), y cada operación se ejecuta en una transacción que garantiza una única fila. Los valores se validan en el servidor según el tipo real de cada columna (enteros con rango y UNSIGNED, DECIMAL, fechas, ENUM/SET, longitudes, JSON), se excluyen las columnas generadas y las binarias no son editables. La búsqueda actúa solo sobre columnas de texto (máx. 100 caracteres, `LIKE` escapado), la paginación se hace en base de datos sin `COUNT` (25 por página; también 50 o 100 con `per_page`) con orden fijo por clave primaria, los valores largos y binarios se recortan en la consulta y la eliminación pide confirmación indicando base, tabla y clave. Sin una clave primaria simple la tabla es de solo lectura y se ordena por sus columnas ordenables.

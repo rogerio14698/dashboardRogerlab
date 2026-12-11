@@ -2,15 +2,11 @@
 
 namespace App\Notifications;
 
-use Illuminate\Bus\Queueable;
-use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
-class ServerAlertNotification extends Notification implements ShouldQueue
+class ServerAlertNotification extends Notification
 {
-    use Queueable;
-
     public function __construct(
         public readonly string $type,
         public readonly string $severity,

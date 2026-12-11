@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Domain\Audit\AuditLogger;
 use App\Domain\Backup\BackupService;
 use Illuminate\Console\Command;
 use Throwable;
@@ -12,7 +13,7 @@ class CreateBackup extends Command
 
     protected $description = 'Create a server backup ZIP outside the web request';
 
-    public function handle(BackupService $backupService): int
+    public function handle(BackupService $backupService, AuditLogger $audit): int
     {
         $sources = $backupService->sources();
         $requested = $this->option('all')
@@ -27,14 +28,22 @@ class CreateBackup extends Command
         }
 
         try {
-            $path = $backupService->create($requested);
+            $path = $audit->perform(
+                'backup.create', null, ['sources' => $requested, 'origin' => 'console'],
+                fn (): string => $backupService->create($requested),
+                fn (string $path): array => [basename($path), ['sources' => $requested, 'origin' => 'console', 'skipped_unreadable' => count($backupService->skippedFiles())]],
+                ['sources' => $requested, 'origin' => 'console'],
+            );
         } catch (Throwable $exception) {
-            $this->error($exception->getMessage());
+            // perform() ya ha registrado `failed`; AuditUnavailableException cancela el backup antes de empezar.
+            $this->error($exception instanceof \RuntimeException ? $exception->getMessage() : 'El backup ha fallado: '.$exception::class);
 
             return self::FAILURE;
         }
-
         $this->info('Backup creado: ' . $path);
+        if ($backupService->skippedFiles() !== []) {
+            $this->warn(count($backupService->skippedFiles()) . ' ficheros ilegibles omitidos (ver backup-manifest.json).');
+        }
 
         return self::SUCCESS;
     }

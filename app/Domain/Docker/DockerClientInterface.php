@@ -8,6 +8,4 @@ interface DockerClientInterface
     public function containers(): array;
 
     public function action(string $containerId, string $action): void;
-
-    public function logs(string $containerId, int $tail = 100): string;
 }

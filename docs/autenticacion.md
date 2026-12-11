@@ -17,14 +17,21 @@ Los permisos están en [Permission.php](../app/Domain/Authorization/Permission.p
 | `dashboard.view` | `/dashboard` |
 | `monitoring.view` | `/metrics`, `/system-metrics`, `/uptime` |
 | `docker.view` | `/docker` (solo lectura) |
+| `docker.manage` | Iniciar, detener y reiniciar contenedores |
+| `ovh.view` | `/ovh` (consulta) |
+| `ovh.manage` | Reiniciar el VPS en OVHcloud |
+
+Rol definido en `config/permissions.php`: solo `admin` (todos los permisos). El rol `viewer` se retiró: incluía `database.view`, que permite leer otras bases de datos del servidor, y no hay gestión de usuarios que lo justifique. Un usuario sin rol o con un rol no definido (incluido `viewer`) no tiene ningún permiso. Un rol de solo lectura requiere un diseño expreso (qué se puede ver y qué no) junto con la gestión de usuarios.
+
 | `n8n.view` | `/n8n` |
 | `seo.view` | `/seo` |
 | `database.view` | `/data-base` (explorar) |
 | `database.manage` | Insertar, editar y borrar filas |
 | `backup.view` | `/backup` (ver estado) |
-| `backup.manage` | Crear, subir y **descargar** copias (pueden contener secretos) |
-| `cloudflare.view` | `/domains` (solo consulta) |
-| `system.manage`, `docker.manage`, `cloudflare.manage`, `seo.manage`, `users.manage` | **Reservados**: aún no existe ninguna operación que los use |
+| `backup.manage` | Crear, subir, verificar y **descargar** copias (pueden contener secretos) |
+| `cloudflare.view` | `/domains` (listado) |
+| `cloudflare.manage` | Crear, editar y eliminar registros DNS |
+| `system.manage`, `seo.manage`, `users.manage` | **Reservados**: aún no existe ninguna operación que los use |
 
 Para añadir un rol, agrega una entrada en `config/permissions.php`. Todo permiso nuevo debe declararse en `Permission`; toda ruta nueva debe exigir su permiso en el servidor, no solo ocultar el enlace en Blade.
 

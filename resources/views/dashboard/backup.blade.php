@@ -22,6 +22,15 @@
                     Backup enviado a la cola. El enlace de descarga aparecera cuando termine el worker.
                 </div>
             @endif
+            @if ($verification = session('backup_verification'))
+                <div class="aviso {{ $verification['ok'] ? 'avisoCorrecto' : 'avisoPeligro' }}" role="{{ $verification['ok'] ? 'status' : 'alert' }}">
+                    Verificación de {{ $verification['name'] }}: {{ $verification['ok'] ? 'correcta' : 'FALLIDA' }}.
+                    @foreach ($verification['checks'] as $check => $passed)
+                        <span>{{ str_replace('_', ' ', $check) }}: {{ $passed ? 'sí' : 'no' }}</span>@if (! $loop->last) · @endif
+                    @endforeach
+                    <br><small>SHA-256: <code>{{ $verification['sha256'] }}</code>. La verificación comprueba el archivo, no prueba una restauración.</small>
+                </div>
+            @endif
             @if (session('backup_uploaded'))
                 <div class="aviso avisoCorrecto" role="status">Punto de retorno subido correctamente.</div>
             @endif
@@ -50,11 +59,11 @@
                             @foreach ($sources as $key => $source)
                                 <label class="fuenteCopia">
                                     <input type="checkbox" name="sources[]" value="{{ $key }}"
-                                        @checked(in_array($key, old('sources', $source['available'] && in_array($key, ['web', 'mysql', 'docker', 'ssl', 'cron', 'cron_system', 'cron_users', 'passwd', 'env'], true) ? [$key] : []), true))>
+                                        @checked(in_array($key, old('sources', $source['available'] && in_array($key, ['web', 'database', 'docker', 'ssl', 'cron', 'cron_system', 'cron_users', 'passwd', 'env'], true) ? [$key] : []), true))>
                                     <span>
                                         <strong>{{ $source['label'] }}</strong>
                                         <small>{{ $source['description'] }}</small>
-                                        <code>{{ $source['path'] ?: 'Configura BACKUP_SSH_PATH' }}</code>
+                                        <code>{{ $source['display'] ?? ($source['path'] ?: 'Configura BACKUP_SSH_PATH') }}</code>
                                     </span>
                                 </label>
                             @endforeach
@@ -86,6 +95,10 @@
                             <p class="textoSuave">{{ $latestBackup['name'] }}</p>
                             @can('backup.manage')
                             <a class="boton" href="{{ route('backup.download', $latestBackup['name']) }}">Descargar de nuevo</a>
+                            <form method="POST" action="{{ route('backup.verify', $latestBackup['name']) }}" style="display:inline">
+                                @csrf
+                                <button class="boton" type="submit">Verificar integridad</button>
+                            </form>
                             @endcan
                         @else
                             <div class="valorEstadistica">Ninguno</div>
@@ -104,7 +117,7 @@
             <section class="panel notasCopia">
                 <h3>Politica de respaldo</h3>
                 <div class="listaDatos">
-                    <div class="filaDatos"><span>Incluido</span><span class="textoSuave">Web, MySQL, Docker volumes, SSL, cron, usuarios, SSH y .env</span></div>
+                    <div class="filaDatos"><span>Incluido</span><span class="textoSuave">Web, base de datos (volcado lógico), Docker volumes, SSL, cron, usuarios, SSH y .env</span></div>
                     <div class="filaDatos"><span>Excluido</span><span class="textoSuave">/var/log, /var/cache, /var/tmp, overlay2 y contenedores efimeros</span></div>
                     <div class="filaDatos"><span>Destino actual</span><span class="estadoCorrecto">Ordenador mediante descarga</span></div>
                     <div class="filaDatos"><span>Destino futuro</span><span class="textoSuave">Google Drive con OAuth autorizado</span></div>
@@ -121,8 +134,6 @@
                     <span class="estadoCorrecto">ZIP hasta 4 GB</span>
                 </div>
                 <p class="textoSuave">El archivo se guarda en el servidor para poder descargarlo o usarlo en una restauracion posterior. No se extrae automaticamente.</p>
-                <p>La ruta de guardado en el servidor es: <code>{{ storage_path('app/backups') }}</code></p>
-                
                 <form method="POST" action="{{ route('backup.upload') }}" enctype="multipart/form-data" class="formularioSubidaCopia">
                     @csrf
                     <input type="file" name="backup_file" accept=".zip,application/zip" required>

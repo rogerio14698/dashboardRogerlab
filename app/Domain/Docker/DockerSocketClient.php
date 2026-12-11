@@ -14,21 +14,25 @@ class DockerSocketClient implements DockerClientInterface
 
     public function action(string $containerId, string $action): void
     {
-        if (! in_array($action, ['start', 'stop', 'restart'], true)) {
+        if (! in_array($action, DockerManager::ACTIONS, true)) {
             throw new RuntimeException('Docker action is not whitelisted.');
         }
+        $this->assertContainerId($containerId);
 
         $this->request('POST', "/containers/{$containerId}/{$action}");
     }
 
-    public function logs(string $containerId, int $tail = 100): string
+    private function assertContainerId(string $containerId): void
     {
-        return (string) $this->request('GET', "/containers/{$containerId}/logs?stdout=1&stderr=1&tail=" . max(1, min($tail, 1000)));
+        if (! preg_match(DockerManager::ID_PATTERN, $containerId)) {
+            throw new RuntimeException('Invalid Docker container id.');
+        }
     }
 
     private function request(string $method, string $uri): mixed
     {
         $response = Http::withOptions(['curl' => [CURLOPT_UNIX_SOCKET_PATH => config('services.docker.socket')]])
+            ->timeout(10)
             ->send($method, 'http://localhost' . $uri);
 
         if ($response->failed()) {

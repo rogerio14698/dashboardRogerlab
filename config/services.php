@@ -37,6 +37,8 @@ return [
 
     'docker' => [
         'socket' => env('DOCKER_SOCKET', '/var/run/docker.sock'),
+        // Nombres de contenedor (separados por comas) que no se pueden detener ni reiniciar desde el panel.
+        'protected' => env('DOCKER_PROTECTED_CONTAINERS'),
     ],
 
     'n8n' => [
@@ -46,6 +48,15 @@ return [
     'cloudflare' => [
         'api_token' => env('CLOUDFLARE_API_TOKEN'),
         'zone_id' => env('CLOUDFLARE_ZONE_ID'),
+        // Zonas que el panel puede gestionar, separadas por comas. Por defecto, solo CLOUDFLARE_ZONE_ID.
+        'allowed_zones' => env('CLOUDFLARE_ALLOWED_ZONES'),
+    ],
+
+    'ovh' => [
+        'endpoint' => env('OVH_ENDPOINT', 'https://eu.api.ovh.com/1.0'),
+        'application_key' => env('OVH_APPLICATION_KEY'),
+        'application_secret' => env('OVH_APPLICATION_SECRET'),
+        'consumer_key' => env('OVH_CONSUMER_KEY'),
     ],
 
 ];

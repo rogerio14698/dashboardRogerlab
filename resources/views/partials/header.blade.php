@@ -10,6 +10,7 @@
                 <summary>Servidores y Redes</summary>
                 <div class="menuNavegacion">
                     @can('cloudflare.view')<a href="{{ route('domains.index') }}">Domains</a>@endcan
+                    @can('ovh.view')<a href="{{ route('ovh.index') }}">OVHcloud</a>@endcan
                     @can('database.view')<a href="{{ route('database.index') }}">Database</a>@endcan
                     @can('docker.view')<a href="{{ route('monitoring.docker') }}">Containers</a>@endcan
                     @can('monitoring.view')<a href="{{ route('monitoring.system-metrics') }}">System metrics</a>@endcan

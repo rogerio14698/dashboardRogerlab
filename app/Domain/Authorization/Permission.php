@@ -19,6 +19,8 @@ enum Permission: string
     case CloudflareView = 'cloudflare.view';
     case CloudflareManage = 'cloudflare.manage';
     case N8nView = 'n8n.view';
+    case OvhView = 'ovh.view';
+    case OvhManage = 'ovh.manage';
     case SeoView = 'seo.view';
     case SeoManage = 'seo.manage';
     case UsersManage = 'users.manage';

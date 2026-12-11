@@ -17,13 +17,12 @@
                 <p class="textoSuave">CPU, memoria y estado general.</p>
             </a>
             @endcan
-            {{--  
-            
-            --}}
-              <a class="tarjeta tarjetaModulo" href="#">
-                <strong>Hacer backup completo</strong>
-                <p class="textoSuave">Realiza un backup completo del sistema.</p>
+            @can('backup.view')
+            <a class="tarjeta tarjetaModulo" href="{{ route('backup') }}">
+                <strong>Backup</strong>
+                <p class="textoSuave">Copias de seguridad del servidor.</p>
             </a>
+            @endcan
 
             @can('cloudflare.view')
             <a class="tarjeta tarjetaModulo" href="{{ route('domains.index') }}">

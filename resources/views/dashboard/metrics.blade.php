@@ -14,11 +14,15 @@
             $memoryUsed = data_get($memory, 'total_kb') && data_get($memory, 'available_kb') ? round((1 - data_get($memory, 'available_kb') / data_get($memory, 'total_kb')) * 100) : null;
         @endphp
         <div class="rejillaTarjetas">
-            <!-- Acción para hacer snapshot completo del servidor -->
-            <a class="tarjeta tarjetaModulo" href="#">Hacer Snapshot completo del servidor</a>
             <!-- Estadísticas del servidor -->
             <div class="tarjeta"><span class="etiquetaEstadistica">Carga 1 min</span><div class="valorEstadistica">{{ data_get($metrics, 'snapshot.load_1m', 'Sin datos') }}</div></div>
             <div class="tarjeta"><span class="etiquetaEstadistica">Memoria usada</span><div class="valorEstadistica">{{ $memoryUsed === null ? 'Sin datos' : $memoryUsed . '%' }}</div></div>
+            <div class="tarjeta"><span class="etiquetaEstadistica">CPU</span><div class="valorEstadistica">{{ data_get($metrics, 'snapshot.cpu_usage') === null ? 'Sin datos' : data_get($metrics, 'snapshot.cpu_usage') . '%' }}</div></div>
+            @forelse (data_get($metrics, 'snapshot.disks', []) as $disk)
+                <div class="tarjeta"><span class="etiquetaEstadistica">Disco {{ $disk['path'] }}</span><div class="valorEstadistica">{{ $disk['used_percent'] }}%</div></div>
+            @empty
+                <div class="tarjeta"><span class="etiquetaEstadistica">Disco</span><div class="valorEstadistica">Sin datos</div></div>
+            @endforelse
             <div class="tarjeta"><span class="etiquetaEstadistica">Contenedores</span><div class="valorEstadistica">{{ $containers->count() }}</div></div>
         </div>
         <div class="panelesPanel">
