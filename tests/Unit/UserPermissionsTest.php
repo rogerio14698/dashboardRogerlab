@@ -3,7 +3,6 @@
 namespace Tests\Unit;
 
 use App\Domain\Authorization\Permission;
-use App\Models\GestionContenido;
 use App\Models\User;
 use Illuminate\Support\Facades\Gate;
 use Tests\TestCase;
@@ -42,18 +41,5 @@ class UserPermissionsTest extends TestCase
         $user = new User(['name' => 'X', 'email' => 'x@example.test', 'role' => 'admin']);
 
         $this->assertNull($user->role);
-    }
-
-    public function test_the_content_policy_follows_view_and_manage_permissions(): void
-    {
-        config(['permissions.roles.reader' => [Permission::ContentView->value]]);
-        $reader = $this->userWithRole('reader');
-        $web = new GestionContenido;
-
-        $this->assertTrue(Gate::forUser($reader)->allows('viewAny', GestionContenido::class));
-        $this->assertTrue(Gate::forUser($reader)->allows('view', $web));
-        $this->assertFalse(Gate::forUser($reader)->allows('create', GestionContenido::class));
-        $this->assertFalse(Gate::forUser($reader)->allows('update', $web));
-        $this->assertFalse(Gate::forUser($reader)->allows('delete', $web));
     }
 }

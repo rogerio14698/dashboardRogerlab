@@ -13,6 +13,7 @@
         @foreach ($columns as $column)
             @continue(str_contains(strtolower($column['extra']), 'auto_increment'))
             @continue($editing && $column['name'] === $primaryKey)
+            @continue($editing && in_array($column['name'], $locked ?? [], true))
             @php
                 $rawValue = $row[$column['name']] ?? $column['default'] ?? '';
                 $value = is_object($rawValue) || is_array($rawValue) ? json_encode($rawValue) : $rawValue;
@@ -31,5 +32,8 @@
             </label>
         @endforeach
     </div>
+    @if ($editing && ! empty($locked))
+        <p class="textoSuave">No se editan aquí (valor recortado, binario o demasiado largo; se conservan sin cambios): {{ implode(', ', $locked) }}</p>
+    @endif
     <div style="margin-top: 1rem"><button class="boton botonPrincipal" type="submit">{{ $editing ? 'Guardar cambios' : 'Crear registro' }}</button></div>
 </form>

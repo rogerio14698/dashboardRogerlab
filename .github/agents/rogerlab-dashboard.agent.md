@@ -38,7 +38,7 @@ El objetivo funcional del panel es:
 
 Mantén la separación por dominios y evita concentrar toda la lógica en controladores.
 
-El estado real de cada módulo está en el README (`Estado de los módulos`). Además de los anteriores existe el **Gestor de contenido** (`GestionContenidoController`, tabla `gestion_contenidos`), que conecta a bases de datos de otras webs. Las rutas genéricas bajo `/{module}` en `routes/web.php` deben permanecer al final del grupo `auth`.
+El estado real de cada módulo está en el README (`Estado de los módulos`). El antiguo Gestor de contenido se retiró y no debe recrearse. Las rutas genéricas bajo `/{module}` en `routes/web.php` deben permanecer al final del grupo `auth`.
 
 ## Forma de trabajo por fases
 

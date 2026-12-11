@@ -13,8 +13,7 @@
         "moduleResolution": "Bundler",
         "resolveJsonModule": true,
         "isolatedModules": true,
-        "noEmit": true,
-        "jsx": "react-jsx"
+        "noEmit": true
     },
-    "include": ["resources/js/**/*.ts", "resources/js/**/*.tsx", "resources/js/**/*.js", "resources/ts/**/*.ts", "resources/ts/**/*.d.ts"]
+    "include": ["resources/ts/**/*.ts", "resources/ts/**/*.d.ts"]
 }

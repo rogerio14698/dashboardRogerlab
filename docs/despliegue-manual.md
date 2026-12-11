@@ -6,10 +6,11 @@ El despliegue es **exclusivamente manual**. Este documento describe el procedimi
 
 ## Antes de desplegar
 
-1. Comprueba en local, con el código que vas a publicar: `php artisan test`, `php artisan route:list`, `php artisan view:cache` y `npm run build`.
-2. Revisa las migraciones nuevas (`database/migrations`) y decide si requieren copia previa de la base de datos.
-3. Confirma que existe una copia reciente y verificada de la base de datos y del `.env`. Hoy la aplicación no tiene restauración automática: no la des por supuesta.
-4. Comprueba que el worker de colas no está procesando un backup largo.
+1. Comprueba en local, con el código que vas a publicar: `php artisan test`, `php artisan route:list`, `php artisan view:cache`, `npm run build` y `npx tsc --noEmit`.
+2. Comprueba que el servidor tiene Node.js 20.19.0 o posterior (serie 20) o 22.12.0 o posterior si vas a compilar allí con `npm ci && npm run build`; con una versión anterior el build falla.
+3. Revisa las migraciones nuevas (`database/migrations`) y decide si requieren copia previa de la base de datos. Las migraciones de producción se ejecutan siempre a mano; nada las lanza automáticamente.
+4. Confirma que existe una copia reciente y verificada de la base de datos y del `.env`. Hoy la aplicación no tiene restauración automática: no la des por supuesta.
+5. Comprueba que el worker de colas no está procesando un backup largo.
 
 ## Procedimiento
 
@@ -37,7 +38,19 @@ Después:
 - Comprueba que el scheduler (`php artisan schedule:run` por cron cada minuto, o `schedule:work` bajo un gestor de procesos) sigue funcionando.
 - Abre el panel, inicia sesión y revisa `storage/logs/laravel.log`.
 
-> `php artisan config:cache` hace que `env()` devuelva `null` fuera de `config/`. `GestionContenidoController` todavía usa `env()` directamente (ver README, limitaciones). Verifica el gestor de contenido tras cachear la configuración.
+> `php artisan config:cache` hace que `env()` devuelva `null` fuera de `config/`. Evita `env()` en el código de la aplicación y usa siempre `config()`.
+
+## Migración destructiva: retirada del Gestor de contenido
+
+La migración `2026_12_11_000002_drop_gestion_contenidos_table.php` **elimina definitivamente la tabla `gestion_contenidos`** y todos sus registros, incluidas las credenciales de conexión que pudieran estar guardadas en claro. Su `down()` solo recrea la estructura vacía; los datos no se recuperan.
+
+Antes de ejecutar `php artisan migrate --force`:
+
+1. Haz una copia de la base de datos y verifica que se puede leer. Si necesitas conservar la tabla, expórtala aparte.
+2. Considera comprometidas las contraseñas que contuviera la tabla y rótalas en MariaDB si siguen en uso.
+3. Retira del `.env` del servidor las variables `GESTOR_DB_DRIVER`, `GESTOR_DB_HOST`, `GESTOR_DB_PORT`, `GESTOR_DB_USERNAME`, `GESTOR_DB_PASSWORD` y `GESTOR_UPLOAD_BASE_PATH`, que ya no usa nada.
+4. Despliega el código antes que la migración o en el mismo paso: el código nuevo ya no lee esa tabla. `gestorcontenido.rogerlab.es` puede seguir en `MONITORED_SUBDOMAINS` si quieres monitorizar esa web con Uptime.
+5. Ejecuta `npm ci` (la dependencia `tinymce` ya no existe) y `npm run build`.
 
 ## Retirada del antiguo webhook de auto-despliegue
 

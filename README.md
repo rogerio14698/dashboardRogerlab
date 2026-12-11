@@ -8,7 +8,7 @@ Panel privado de administración y monitorización de un servidor Linux. Está c
 
 - PHP 8.3 o superior (`composer.json` lo exige).
 - Composer.
-- Node.js 20 o superior y npm.
+- Node.js 20.19.0 o posterior de la serie 20, o 22.12.0 o posterior (exigido por Vite 7 y `sass-embedded`), y npm.
 - MariaDB/MySQL.
 - Extensiones PHP `zip`, `pdo_mysql` y `openssl`.
 - Acceso de lectura al socket Docker solo en el servidor que monitoriza contenedores.
@@ -26,6 +26,8 @@ npm run build
 
 En Windows, usa `Copy-Item .env.example .env` en lugar de `cp`.
 
+`php artisan migrate` de este bloque es solo para tu entorno **local**. En producción las migraciones se ejecutan siempre **a mano**, tras revisar las pendientes y con copia previa: ningún script de Composer, webhook ni tarea las lanza (ver [docs/despliegue-manual.md](docs/despliegue-manual.md)). `composer setup` tampoco migra.
+
 Para crear el usuario administrador inicial en un entorno **local**, define `ADMIN_EMAIL` y `ADMIN_PASSWORD` (mínimo 12 caracteres) en `.env` y ejecuta `php artisan db:seed`. El seeder busca el usuario por ese correo, le asigna el rol `admin` y **si ya existe, le restablece la contraseña**. No lo ejecutes en producción salvo que quieras ese efecto, y registra también los subdominios de `MONITORED_SUBDOMAINS`.
 
 Nunca subas `.env` al repositorio ni copies sus secretos en documentación, logs, capturas o respuestas HTTP.
@@ -41,7 +43,13 @@ php artisan schedule:work
 
 - `queue:work` es necesario para generar backups: sin worker, el panel encola el trabajo pero no se crea ningún ZIP.
 - `schedule:work` ejecuta las recolecciones periódicas de `routes/console.php`.
-- `composer dev` arranca servidor, cola, logs y Vite a la vez.
+- `composer dev` arranca servidor, cola, logs y Vite a la vez (usa `npx concurrently`, que se descarga al ejecutarlo; no es una dependencia del proyecto).
+
+## Dependencias
+
+- **Composer (producción):** `laravel/framework` 12, `laravel/fortify` (con sus dependencias de passkeys y WebAuthn, hoy desactivadas) y `laravel/tinker`.
+- **Composer (desarrollo):** `phpunit/phpunit`, `fakerphp/faker`, `mockery/mockery`, `nunomaduro/collision`, `laravel/pail` y `laravel/pint`.
+- **npm (todas de desarrollo):** `vite`, `laravel-vite-plugin`, `sass-embedded` y `typescript`.
 
 ## Variables de entorno
 
@@ -55,11 +63,10 @@ Solo se listan los nombres; los valores van en `.env` y nunca en el repositorio.
 | Docker | `DOCKER_SOCKET` |
 | n8n | `N8N_BASE_URL`, `N8N_API_KEY` |
 | Cloudflare | `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ZONE_ID` |
-| Gestor de contenido | `GESTOR_DB_DRIVER`, `GESTOR_DB_HOST`, `GESTOR_DB_PORT`, `GESTOR_DB_USERNAME`, `GESTOR_DB_PASSWORD`, `GESTOR_UPLOAD_BASE_PATH` |
 | Backup | `BACKUP_WEB_PATH`, `BACKUP_MYSQL_PATH`, `BACKUP_DOCKER_VOLUMES_PATH`, `BACKUP_SSL_PATH`, `BACKUP_CRON_PATH`, `BACKUP_CRONTAB_PATH`, `BACKUP_USER_CRONTABS_PATH`, `BACKUP_PASSWD_PATH`, `BACKUP_SSH_PATH`, `BACKUP_MAX_SIZE_MB` |
 | Google Drive (solo estado, ver Backup) | `GOOGLE_DRIVE_CLIENT_ID`, `GOOGLE_DRIVE_CLIENT_SECRET`, `GOOGLE_DRIVE_FOLDER_ID`, `GOOGLE_DRIVE_REFRESH_TOKEN` |
 
-`GITHUB_DEPLOY_SECRET` ya no se usa. Si existe en algún `.env`, debe retirarse (ver [docs/despliegue-manual.md](docs/despliegue-manual.md)).
+`GITHUB_DEPLOY_SECRET` ya no se usa. Si existe en algún `.env`, debe retirarse (ver [docs/despliegue-manual.md](docs/despliegue-manual.md)). Las variables `GESTOR_DB_*` y `GESTOR_UPLOAD_BASE_PATH` del antiguo Gestor de contenido tampoco se usan y pueden retirarse del `.env` del servidor.
 
 ## Arquitectura
 
@@ -74,9 +81,9 @@ Solo se listan los nombres; los valores van en `.env` y nunca en el repositorio.
   - `Backup`: fuentes, ZIP, nombres, subidas y descargas.
 - **Tareas periódicas** (`routes/console.php`): `monitor:system` (1 min), `monitor:uptime` (5 min), `monitor:seo` (15 min), `monitor:docker` (5 min) y `monitor:n8n` (10 min). Guardan instantáneas en base de datos que el panel lee después.
 - **Colas**: `app/Jobs/CreateBackup.php` genera los backups fuera de la petición HTTP.
-- **Frontend**: Blade + SCSS (`resources/scss`) + TypeScript (`resources/ts`) compilados con Vite. TinyMCE se carga desde `resources/ts/contentEditor.ts`. No se usa Inertia, React ni Tailwind.
+- **Frontend**: Blade + SCSS (`resources/scss`) + TypeScript (`resources/ts`) compilados con Vite. No se usa Inertia, React ni Tailwind.
 - **Autenticación**: Laravel Fortify gestiona login, logout y recuperación de contraseña (`config/fortify.php`; vistas en `resources/views/auth`). Solo está habilitada la recuperación de contraseña; perfil, 2FA y passkeys están desactivados.
-- **Autorización**: permisos semánticos (`app/Domain/Authorization/Permission.php`) asignados a roles en `config/permissions.php`. Cada permiso es un Gate con su mismo nombre (`database.manage`, `backup.view`…) y se exige en el servidor mediante `can:<permiso>` en `routes/web.php`, en los controladores (`GestionContenidoPolicy`, `MonitoringModuleController`) o en Form Requests. Un usuario sin rol no tiene ningún permiso. Detalle en [docs/autenticacion.md](docs/autenticacion.md).
+- **Autorización**: permisos semánticos (`app/Domain/Authorization/Permission.php`) asignados a roles en `config/permissions.php`. Cada permiso es un Gate con su mismo nombre (`database.manage`, `backup.view`…) y se exige en el servidor mediante `can:<permiso>` en `routes/web.php`, en los controladores (`MonitoringModuleController`) o en Form Requests. Un usuario sin rol no tiene ningún permiso. Detalle en [docs/autenticacion.md](docs/autenticacion.md).
 
 ## Estado de los módulos
 
@@ -87,15 +94,8 @@ Solo se listan los nombres; los valores van en `.env` y nunca en el repositorio.
 | Sistema, Docker, Uptime, SEO, n8n | `/system-metrics`, `/docker`, `/uptime`, `/seo`, `/n8n` | Solo lectura de las últimas instantáneas. Docker no ofrece acciones desde la interfaz. |
 | Domains | `/domains` | Solo consulta de los registros `A` y `CNAME` de **una** zona (`CLOUDFLARE_ZONE_ID`). La gestión CRUD está pendiente. |
 | Database | `/data-base` | Explorador de MariaDB con alta, edición y borrado de filas con clave primaria. |
-| Gestor de contenido | `/gestor-contenido` | Registro de webs y edición de sus tablas (ver más abajo). |
 | Backup | `/backup` | Generación en cola, descarga y subida de ZIP. No hay restauración. |
 | Usuarios, permisos, auditoría | — | No implementado. |
-
-## Gestor de contenido
-
-Cada web se registra desde el formulario del módulo y se guarda en la tabla `gestion_contenidos` (nombre, base de datos, ruta de subida, driver, host, puerto, usuario y contraseña). Las credenciales de conexión para las webs nuevas se toman de las variables `GESTOR_DB_*` en el momento del registro; al conectar, la aplicación configura la conexión `gestor_web` con los datos guardados y lista las tablas de esa base. Desde ahí se pueden insertar filas, subir archivos (bajo `GESTOR_UPLOAD_BASE_PATH`) y desactivar la web.
-
-Las variables `WEB_DB_<NOMBRE>_*` de versiones anteriores de esta documentación **no se utilizan**.
 
 ## Backup
 
@@ -133,7 +133,10 @@ php artisan test
 php artisan route:list
 php artisan view:cache
 npm run build
+npx tsc --noEmit
 ```
+
+`npx tsc --noEmit` comprueba los tipos de `resources/ts`; `npm run build` no los comprueba.
 
 `phpunit.xml` fuerza SQLite en memoria; las pruebas no deben tocar la base de datos del `.env`.
 
@@ -149,7 +152,5 @@ El despliegue es **exclusivamente manual**. No existen webhooks, rutas HTTP ni t
 - Los comandos `monitor:*` no tienen política de retención: las tablas históricas crecen sin límite.
 - Fortify mantiene registradas las rutas `user/confirm-password` y `user/confirmed-password-status` (requieren sesión) sin pantalla propia. 2FA, passkeys, cambio de contraseña y edición de perfil están desactivados hasta que tengan interfaz.
 - Los mensajes de error de autenticación (credenciales, bloqueo, token) son los de Laravel en inglés; la interfaz está en español.
-- El módulo Database permite explorar y editar cualquier base visible para el usuario de MariaDB, incluida la propia del dashboard (usuarios, sesiones). Falta una lista de bases/tablas permitidas.
-- `GestionContenidoController` usa `env()` fuera de `config/`, lo que no funciona con `php artisan config:cache`.
-- La contraseña de las conexiones del gestor de contenido se guarda en claro en `gestion_contenidos`.
+- El módulo Database excluye los esquemas internos de MariaDB y la base de datos del propio dashboard (la de la conexión activa de Laravel, `App\Domain\Database\DatabaseAccess`), pero puede explorar y editar el resto de bases visibles para el usuario de MariaDB, que no tiene lista de tablas permitidas. Editar y eliminar filas exige una clave primaria de una sola columna (las tablas con clave compuesta o sin clave son de solo lectura), y cada operación se ejecuta en una transacción que garantiza una única fila. Los valores se validan en el servidor según el tipo real de cada columna (enteros con rango y UNSIGNED, DECIMAL, fechas, ENUM/SET, longitudes, JSON), se excluyen las columnas generadas y las binarias no son editables. La búsqueda actúa solo sobre columnas de texto (máx. 100 caracteres, `LIKE` escapado), la paginación se hace en base de datos sin `COUNT` (25 por página; también 50 o 100 con `per_page`) con orden fijo por clave primaria, los valores largos y binarios se recortan en la consulta y la eliminación pide confirmación indicando base, tabla y clave. Sin una clave primaria simple la tabla es de solo lectura y se ordena por sus columnas ordenables.
 - Algunas acciones de la interfaz (`Hacer Snapshot completo del servidor` en `/metrics` y un acceso de la pantalla de inicio) son enlaces `#` sin funcionalidad.

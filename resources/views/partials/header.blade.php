@@ -18,17 +18,6 @@
                     @can('backup.view')<a href="{{ route('backup') }}">Backup</a>@endcan
                 </div>
             </details>
-            @can('viewAny', \App\Models\GestionContenido::class)
-            <details>
-                <summary>Gestor de contenido</summary>
-                <div class="menuNavegacion">
-                    {{-- PAra un futuro esto va a ser dinámico voya  generar tantos enlaces como webs que quiera gestionar su contenido. --}}
-                    <a href="{{ route('gestor-contenido') }}">Gestor de contenido</a>
-
-                    
-                </div>
-            </details>
-            @endcan
             <form method="POST" action="{{ route('logout') }}">
                 @csrf
                 <button class="site-nav__link" type="submit">Cerrar sesion</button>

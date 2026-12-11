@@ -6,9 +6,10 @@ use App\Domain\Authorization\Permission;
 use App\Jobs\CreateBackup;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\Route;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
@@ -36,11 +37,6 @@ class AuthorizationTest extends TestCase
             'database insert' => ['POST', '/data-base/row'],
             'database update' => ['PATCH', '/data-base/row'],
             'database delete' => ['DELETE', '/data-base/row'],
-            'content index' => ['GET', '/gestor-contenido'],
-            'content register' => ['POST', '/gestor-contenido'],
-            'content connect' => ['POST', '/gestor-contenido/connect'],
-            'content save row' => ['POST', '/gestor-contenido/save-row'],
-            'content delete web' => ['POST', '/gestor-contenido/delete-web'],
         ];
     }
 
@@ -77,8 +73,6 @@ class AuthorizationTest extends TestCase
         $this->post('/data-base/row', [])->assertSessionHasErrors(['database', 'table', 'values']);
         $this->patch('/data-base/row', [])->assertSessionHasErrors(['database', 'table', 'values', 'primary_value']);
         $this->delete('/data-base/row', [])->assertSessionHasErrors(['database', 'table', 'primary_value']);
-        $this->post('/gestor-contenido/connect', [])->assertSessionHasErrors('web_id');
-        $this->post('/gestor-contenido/delete-web', [])->assertSessionHasErrors('web_id');
         $this->post('/backup', [])->assertSessionHasErrors('sources');
     }
 
@@ -102,15 +96,17 @@ class AuthorizationTest extends TestCase
         Queue::assertNothingPushed();
     }
 
-    public function test_content_manager_uploads_only_accept_images(): void
+    public function test_the_removed_content_manager_exposes_no_functionality(): void
     {
         $this->actingAs(User::factory()->admin()->create());
 
-        $this->post('/gestor-contenido/save-row', [
-            'web_id' => 1,
-            'selected_table' => 'posts',
-            'portada' => UploadedFile::fake()->create('shell.php', 1, 'application/x-php'),
-        ])->assertSessionHasErrors('portada');
+        $this->get('/gestor-contenido')->assertNotFound();
+        foreach (['/gestor-contenido', '/gestor-contenido/connect', '/gestor-contenido/save-row', '/gestor-contenido/delete-web'] as $uri) {
+            $this->post($uri)->assertStatus(in_array($uri, ['/gestor-contenido'], true) ? 405 : 404);
+        }
+        $this->assertFalse(Route::has('gestor-contenido'));
+        $this->assertFalse(Gate::has('content.view'));
+        $this->assertFalse(Gate::has('content.manage'));
     }
 
     public function test_permissions_are_granted_by_role_and_each_operation_checks_its_own_permission(): void

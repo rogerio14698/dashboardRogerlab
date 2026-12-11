@@ -24,8 +24,6 @@ Los permisos están en [Permission.php](../app/Domain/Authorization/Permission.p
 | `backup.view` | `/backup` (ver estado) |
 | `backup.manage` | Crear, subir y **descargar** copias (pueden contener secretos) |
 | `cloudflare.view` | `/domains` (solo consulta) |
-| `content.view` | Gestor de contenido: listar y conectar (`GestionContenidoPolicy`) |
-| `content.manage` | Gestor de contenido: registrar webs, guardar filas, subir imágenes y desactivar webs |
 | `system.manage`, `docker.manage`, `cloudflare.manage`, `seo.manage`, `users.manage` | **Reservados**: aún no existe ninguna operación que los use |
 
 Para añadir un rol, agrega una entrada en `config/permissions.php`. Todo permiso nuevo debe declararse en `Permission`; toda ruta nueva debe exigir su permiso en el servidor, no solo ocultar el enlace en Blade.

@@ -21,7 +21,5 @@ enum Permission: string
     case N8nView = 'n8n.view';
     case SeoView = 'seo.view';
     case SeoManage = 'seo.manage';
-    case ContentView = 'content.view';
-    case ContentManage = 'content.manage';
     case UsersManage = 'users.manage';
 }

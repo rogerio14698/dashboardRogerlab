@@ -2,7 +2,6 @@
 
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DatabaseController;
-use App\Http\Controllers\GestionContenidoController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\DomainController;
 use App\Http\Controllers\MonitoringModuleController;
@@ -18,15 +17,6 @@ Route::get('/', function () {
 // Login, logout y recuperacion de contrasena las registra Laravel Fortify (config/fortify.php).
 // Cada ruta exige ademas el permiso semantico correspondiente (app/Domain/Authorization/Permission.php).
 Route::middleware('auth')->group(function (): void {
-
-    /*Inicio del gestor de contenido. La autorizacion por accion se aplica con GestionContenidoPolicy en el controlador. */
-    Route::get('/gestor-contenido', [GestionContenidoController::class, 'index'])->name('gestor-contenido');
-    Route::post('/gestor-contenido', [GestionContenidoController::class, 'store'])->name('gestor-contenido.store');
-    Route::post('/gestor-contenido/connect', [GestionContenidoController::class, 'connect'])->name('gestor-contenido.connect');
-    Route::post('/gestor-contenido/save-row', [GestionContenidoController::class, 'saveTableRow'])->name('gestor-contenido.save-row');
-    Route::post('/gestor-contenido/delete-web', [GestionContenidoController::class, 'deleteWeb'])->name('gestor-contenido.delete-web');
-
-    //Fin del gestor de contenido
 
     // Pagina de inicio: una vista sencilla que sirve como punto de entrada.
     Route::get('/dashboard', HomeController::class)->middleware('can:dashboard.view')->name('dashboard');

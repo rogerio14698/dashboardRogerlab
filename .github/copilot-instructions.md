@@ -33,7 +33,7 @@ Tecnologías confirmadas:
 - MariaDB/MySQL.
 - Docker en el servidor.
 
-La lógica de negocio se organiza principalmente en `app/Domain`. El panel incluye además el módulo Gestor de contenido, que conecta a bases de datos de otras webs.
+La lógica de negocio se organiza principalmente en `app/Domain`.
 
 No introduzcas Inertia, React, Tailwind, Vue u otros frameworks frontend sin una decisión explícita y una justificación técnica.
 

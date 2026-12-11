@@ -26,6 +26,8 @@ class DatabaseRowRequest extends FormRequest
         if ($this->isMethod('POST') || $this->isMethod('PATCH') || $this->isMethod('PUT')) {
             $rules['values'] = ['required', 'array'];
             $rules['values.*'] = ['nullable', 'string'];
+            $rules['nulls'] = ['nullable', 'array'];
+            $rules['nulls.*'] = ['string', 'max:64'];
         }
 
         if (! $this->isMethod('POST')) {

@@ -3,7 +3,6 @@
 namespace App\Domain\Alerts;
 
 use App\Models\Alert;
-use App\Models\User;
 use App\Notifications\ServerAlertNotification;
 use Illuminate\Support\Facades\Notification;
 

@@ -1,2 +1,4 @@
+# Panel privado: no debe indexarse. Esto no es una medida de seguridad;
+# el acceso lo protegen la autenticacion y la autorizacion.
 User-agent: *
-Disallow:
+Disallow: /
