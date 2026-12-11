@@ -18,6 +18,8 @@
 /public/storage
 /storage/*.key
 /storage/pail
+# Instantaneas generadas por herramientas de empaquetado de contexto.
+/repomix-output.xml
 /vendor
 # Local-only administrator credential helpers.
 /database/seeders/AdminCredentials.php

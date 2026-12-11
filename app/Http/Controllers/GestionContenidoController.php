@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\GestionContenido;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
 
@@ -12,6 +13,8 @@ class GestionContenidoController extends Controller
 {
     public function index(): View
     {
+        Gate::authorize('viewAny', GestionContenido::class);
+
         $databases = $this->availableDatabases();
 
         return view('dashboard.gestorContenidoWebs.gestorContenido', [
@@ -27,6 +30,8 @@ class GestionContenidoController extends Controller
 
     public function store(Request $request)
     {
+        Gate::authorize('create', GestionContenido::class);
+
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'database_name' => ['required', 'string', 'max:255'],
@@ -54,8 +59,16 @@ class GestionContenidoController extends Controller
 
     public function connect(Request $request): View
     {
-        $web = GestionContenido::query()->findOrFail($request->input('web_id'));
-        $selectedTable = $request->input('table');
+        Gate::authorize('viewAny', GestionContenido::class);
+
+        $validated = $request->validate([
+            'web_id' => ['required', 'integer'],
+            'table' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        $web = GestionContenido::query()->findOrFail($validated['web_id']);
+        Gate::authorize('view', $web);
+        $selectedTable = $validated['table'] ?? null;
 
         config(['database.connections.gestor_web' => $this->connectionConfig($web)]);
         DB::purge('gestor_web');
@@ -85,13 +98,27 @@ class GestionContenidoController extends Controller
 
     public function saveTableRow(Request $request)
     {
-        $webId = $request->input('web_id');
-        $table = $request->input('selected_table');
-        $values = $request->input('values', []);
+        Gate::authorize('create', GestionContenido::class);
 
-        abort_unless($webId && $table, 422, 'Falta la web o la tabla a guardar.');
+        // Solo se aceptan imágenes: el destino es un directorio público de otra web y no debe permitir scripts.
+        $fileRules = collect(array_keys($request->allFiles()))
+            ->mapWithKeys(fn (string $field) => [$field => ['file', 'image', 'mimes:jpg,jpeg,png,gif,webp', 'max:5120']])
+            ->all();
+
+        $validated = $request->validate([
+            'web_id' => ['required', 'integer'],
+            'selected_table' => ['required', 'string', 'max:255'],
+            'values' => ['nullable', 'array'],
+            'values.*' => ['nullable', 'string'],
+            ...$fileRules,
+        ]);
+
+        $webId = $validated['web_id'];
+        $table = $validated['selected_table'];
+        $values = $validated['values'] ?? [];
 
         $web = GestionContenido::query()->findOrFail($webId);
+        Gate::authorize('update', $web);
         config(['database.connections.gestor_web' => $this->connectionConfig($web)]);
         DB::purge('gestor_web');
 
@@ -123,7 +150,11 @@ class GestionContenidoController extends Controller
 
     public function deleteWeb(Request $request)
     {
-        $web = GestionContenido::query()->findOrFail($request->input('web_id'));
+        Gate::authorize('viewAny', GestionContenido::class);
+
+        $validated = $request->validate(['web_id' => ['required', 'integer']]);
+        $web = GestionContenido::query()->findOrFail($validated['web_id']);
+        Gate::authorize('delete', $web);
         $web->update(['is_active' => false]);
 
         return redirect()->route('gestor-contenido')->with('success', 'Web eliminada correctamente.');
@@ -158,7 +189,7 @@ class GestionContenidoController extends Controller
             mkdir($folder, 0777, true);
         }
 
-        $filename = time() . '-' . Str::slug(pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME)) . '.' . $file->getClientOriginalExtension();
+        $filename = time() . '-' . Str::slug(pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME)) . '.' . $file->guessExtension();
         $file->move($folder, $filename);
 
         $fullPath = $folder . DIRECTORY_SEPARATOR . $filename;

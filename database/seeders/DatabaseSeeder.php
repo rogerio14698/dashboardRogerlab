@@ -22,13 +22,12 @@ class DatabaseSeeder extends Seeder
             throw new \RuntimeException('ADMIN_PASSWORD must be configured with at least 12 characters.');
         }
 
-        User::query()->updateOrCreate([
-            'email' => config('monitoring.admin_email'),
-        ], [
+        User::query()->firstOrNew(['email' => config('monitoring.admin_email')])->forceFill([
             'name' => config('monitoring.admin_name'),
             'password' => $password,
             'email_verified_at' => now(),
-        ]);
+            'role' => 'admin',
+        ])->save();
 
         foreach (array_filter(array_map('trim', explode(',', config('monitoring.subdomains', '')))) as $hostname) {
             Subdomain::updateOrCreate(

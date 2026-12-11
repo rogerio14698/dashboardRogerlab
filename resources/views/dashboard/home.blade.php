@@ -11,10 +11,12 @@
             <p class="textoSuave">Ultimo ping: {{ \Illuminate\Support\Carbon::parse($updatedAt)->locale('es')->isoFormat('L LTS') }}</p>
         </div>
         <div class="rejillaTarjetas">
+            @can('monitoring.view')
             <a class="tarjeta tarjetaModulo" href="{{ route('metrics') }}">
                 <strong>Metricas</strong>
                 <p class="textoSuave">CPU, memoria y estado general.</p>
             </a>
+            @endcan
             {{--  
             
             --}}
@@ -23,14 +25,18 @@
                 <p class="textoSuave">Realiza un backup completo del sistema.</p>
             </a>
 
+            @can('cloudflare.view')
             <a class="tarjeta tarjetaModulo" href="{{ route('domains.index') }}">
                 <strong>Domains</strong>
                 <p class="textoSuave">Registros DNS de Cloudflare.</p>
             </a>
+            @endcan
+            @can('database.view')
             <a class="tarjeta tarjetaModulo" href="{{ route('database.index') }}">
                 <strong>Database</strong>
                 <p class="textoSuave">Explorador y operaciones CRUD.</p>
             </a>
+            @endcan
         </div>
     </main>
 </div>

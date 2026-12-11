@@ -9,15 +9,16 @@
             <details>
                 <summary>Servidores y Redes</summary>
                 <div class="menuNavegacion">
-                    <a href="{{ route('domains.index') }}">Domains</a>
-                    <a href="{{ route('database.index') }}">Database</a>
-                    <a href="{{ route('monitoring.docker') }}">Containers</a>
-                    <a href="{{ route('monitoring.system-metrics') }}">System metrics</a>
-                    <a href="{{ route('monitoring.uptime') }}">Uptime</a>
-                    <a href="{{ route('metrics') }}">Metricas</a>
-                    <a href="{{ route('backup') }}">Backup</a>
+                    @can('cloudflare.view')<a href="{{ route('domains.index') }}">Domains</a>@endcan
+                    @can('database.view')<a href="{{ route('database.index') }}">Database</a>@endcan
+                    @can('docker.view')<a href="{{ route('monitoring.docker') }}">Containers</a>@endcan
+                    @can('monitoring.view')<a href="{{ route('monitoring.system-metrics') }}">System metrics</a>@endcan
+                    @can('monitoring.view')<a href="{{ route('monitoring.uptime') }}">Uptime</a>@endcan
+                    @can('monitoring.view')<a href="{{ route('metrics') }}">Metricas</a>@endcan
+                    @can('backup.view')<a href="{{ route('backup') }}">Backup</a>@endcan
                 </div>
             </details>
+            @can('viewAny', \App\Models\GestionContenido::class)
             <details>
                 <summary>Gestor de contenido</summary>
                 <div class="menuNavegacion">
@@ -27,6 +28,7 @@
                     
                 </div>
             </details>
+            @endcan
             <form method="POST" action="{{ route('logout') }}">
                 @csrf
                 <button class="site-nav__link" type="submit">Cerrar sesion</button>

@@ -38,6 +38,7 @@
                     <p class="textoSuave">Se excluyen logs, caches temporales y capas efimeras de Docker. No se respalda
                         <code>/var</code> completo.</p>
 
+                    @can('backup.manage')
                     <form method="POST" action="{{ route('backup.create') }}" class="formularioCopia">
                         @csrf
                         <label class="campo nombreCopia">
@@ -74,6 +75,7 @@
                         @enderror
                         <button class="boton botonPrincipal" type="submit">Generar backup</button>
                     </form>
+                    @endcan
                 </section>
 
                 <aside class="barraLateralCopias">
@@ -82,7 +84,9 @@
                         @if ($latestBackup)
                             <div class="valorEstadistica">{{ $latestBackup['size'] }}</div>
                             <p class="textoSuave">{{ $latestBackup['name'] }}</p>
+                            @can('backup.manage')
                             <a class="boton" href="{{ route('backup.download', $latestBackup['name']) }}">Descargar de nuevo</a>
+                            @endcan
                         @else
                             <div class="valorEstadistica">Ninguno</div>
                             <p class="textoSuave">La primera copia aparecera aqui.</p>
@@ -107,6 +111,7 @@
                 </div>
             </section>
 
+            @can('backup.manage')
             <section class="panel subidaCopia">
                 <div class="encabezadoPanel">
                     <div>
@@ -124,6 +129,7 @@
                     <button class="boton" type="submit">Subir punto de retorno</button>
                 </form>
             </section>
+            @endcan
         </main>
     </div>
 @endsection

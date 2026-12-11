@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\DatabaseRowRequest;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -44,7 +45,7 @@ class DatabaseController extends Controller
     }
 
     /** Inserta una fila usando únicamente las columnas reales y editables de la tabla. */
-    public function store(Request $request): RedirectResponse
+    public function store(DatabaseRowRequest $request): RedirectResponse
     {
         [$database, $table, $columns] = $this->selectedTable($request);
         $values = $this->writableValues($request, $columns, false);
@@ -60,7 +61,7 @@ class DatabaseController extends Controller
     }
 
     /** Actualiza una fila. La fila se identifica con la clave primaria descubierta mediante DESCRIBE. */
-    public function update(Request $request): RedirectResponse
+    public function update(DatabaseRowRequest $request): RedirectResponse
     {
         [$database, $table, $columns] = $this->selectedTable($request);
         $primaryKey = $this->primaryKey($columns);
@@ -81,7 +82,7 @@ class DatabaseController extends Controller
     }
 
     /** Elimina una fila identificada por su clave primaria. */
-    public function destroy(Request $request): RedirectResponse
+    public function destroy(DatabaseRowRequest $request): RedirectResponse
     {
         [$database, $table, $columns] = $this->selectedTable($request);
         $primaryKey = $this->primaryKey($columns);

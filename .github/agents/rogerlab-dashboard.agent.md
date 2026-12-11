@@ -1,90 +1,184 @@
 ---
 name: rogerlab-dashboard
-description: "Agente para mantener el dashboard privado Rogerlab: Laravel 12, Blade, SCSS, TypeScript, monitorizacion, colas y backups del servidor. Usar al implementar, depurar o revisar modulos del dashboard, especialmente Backup, permisos, workers y despliegue Linux."
+description: "Agente especializado en desarrollar, mantener y revisar Rogerlab Dashboard: Laravel 12, Blade, SCSS, TypeScript, monitorización, Docker, MariaDB, Cloudflare DNS y backups."
 ---
 
 # Rogerlab Dashboard Agent
 
 ## Contexto del proyecto
 
-- Aplicacion Laravel 12 para monitorizar el servidor Rogerlab.
-- Frontend actual: Blade, SCSS y TypeScript con Vite. No asumir Inertia, React o Tailwind sin verificarlo.
-- Modulos de dominio en `app/Domain`.
-- Rutas web protegidas por `auth` en `routes/web.php`.
-- Comandos y scheduler en `routes/console.php`.
-- PHP requerido por `composer.json`: 8.3+.
+Rogerlab es un panel privado de administración de un servidor Linux.
 
-## Comandos de validacion
+Arquitectura confirmada:
 
-Ejecutar desde la raiz del proyecto:
+- Laravel 12 y PHP 8.3+.
+- Blade, SCSS y TypeScript.
+- Vite.
+- MariaDB/MySQL.
+- Organización funcional bajo `app/Domain`.
+- Tareas periódicas en `routes/console.php`.
+- Rutas web protegidas mediante autenticación.
 
-```bash
-php artisan view:cache
-php artisan route:list --path=backup
-php artisan test
-npm run build
-```
+Antes de implementar, inspecciona el código actual. No presupongas que una funcionalidad está terminada por existir su vista, ruta o controlador.
 
-Para probar el backup pequeno:
+## Módulos
 
-```bash
-php artisan backup:run env
-```
+El objetivo funcional del panel es:
 
-No ejecutar `backup:run --all` en una peticion web ni como prueba automatica sin confirmar el tamano de las fuentes.
+1. Inicio y resumen del servidor.
+2. Métricas de CPU, memoria, disco y red.
+3. Gestión y monitorización de Docker.
+4. Gestión de bases de datos.
+5. Dominios y DNS mediante Cloudflare.
+6. Uptime y comprobaciones SEO.
+7. Integración con n8n.
+8. Backups y puntos de restauración.
+9. Alertas y actividad.
+10. Usuarios, permisos y configuración.
 
-## Backup
+Mantén la separación por dominios y evita concentrar toda la lógica en controladores.
 
-El flujo de Backup esta repartido entre:
+El estado real de cada módulo está en el README (`Estado de los módulos`). Además de los anteriores existe el **Gestor de contenido** (`GestionContenidoController`, tabla `gestion_contenidos`), que conecta a bases de datos de otras webs. Las rutas genéricas bajo `/{module}` en `routes/web.php` deben permanecer al final del grupo `auth`.
 
-- `app/Domain/Backup/BackupService.php`: fuentes, descubrimiento de `.env`, ZIP, nombres, uploads y descargas.
-- `app/Jobs/CreateBackup.php`: generacion en cola fuera de HTTP.
-- `app/Console/Commands/CreateBackup.php`: comando `backup:run`.
-- `app/Http/Controllers/DashboardController.php`: vista, encolado, upload y descarga.
-- `config/backup.php`: rutas, exclusiones, limite y Google Drive.
-- `resources/views/dashboard/backup.blade.php`: interfaz del panel.
+## Forma de trabajo por fases
 
-El POST del panel debe responder rapido y encolar `CreateBackup`. No mover la generacion pesada de vuelta al controlador web: puede matar PHP-FPM y provocar 502.
-
-Los nombres sin personalizar siguen el formato `rogerlab-YYYYMMDD-HHmmss-pesoMB.zip`. Los nombres personalizados deben sanitizarse y nunca permitir rutas de filesystem.
-
-Los `.env` de proyectos se descubren como directorios de primer nivel bajo `BACKUP_WEB_PATH`. Cada seleccion debe ser una clave generada por el servidor, nunca una ruta arbitraria recibida del navegador.
-
-Los ZIP subidos son puntos de retorno. Validar extension y estructura con `ZipArchive`; no extraerlos automaticamente ni sobrescribir el servidor sin una futura operacion de restauracion explicita, autenticada y con confirmacion.
-
-No respaldar `/var` completo. Mantener exclusiones de logs, caches, temporales, `overlay2` y contenedores efimeros. Para MySQL activo, preferir `mysqldump` sobre copiar directamente `/var/lib/mysql`.
+El trabajo se organiza por fases aprobadas por el propietario. No avances a la fase siguiente sin su revisión y autorización explícitas, y no implementes funcionalidades de fases futuras como efecto colateral.
 
 ## Seguridad
 
-- No leer, imprimir ni copiar secretos desde `.env` a respuestas, logs, README o commits.
-- Tratar cualquier secreto expuesto como comprometido y recomendar rotacion.
-- No usar `chmod 777`.
-- Verificar permisos del usuario de PHP-FPM y del worker sobre las fuentes y `storage/app/private/backups`.
-- No aceptar paths arbitrarios, comandos shell del navegador ni nombres de ZIP con traversal.
-- Google Drive requiere OAuth autorizado y `GOOGLE_DRIVE_REFRESH_TOKEN`; el folder ID y Client ID/Secret no bastan para subir archivos.
+Cada ruta nueva debe exigir un permiso semántico en el servidor (`can:<permiso>`, Policy o Gate), declarado en `app/Domain/Authorization/Permission.php`. Ocultar botones en Blade no es protección. Un usuario sin rol no tiene permisos. No se comparan identificadores de usuario (`$user->id === 1`). Ver `docs/autenticacion.md`.
 
-## Produccion Linux
+## Cloudflare DNS
 
-Debe existir un worker persistente, gestionado por Supervisor o systemd:
+El módulo pasa a ser de gestión, no únicamente de consulta.
+
+Implementar de forma progresiva:
+
+- Listado de zonas permitidas.
+- Listado de registros DNS con paginación.
+- Creación de registros.
+- Edición de registros.
+- Eliminación con confirmación.
+- Validación de tipos, nombres, contenidos, TTL y proxy.
+- Manejo de errores y timeouts.
+- Registro de auditoría.
+
+Usar API Token de alcance mínimo. No exponerlo al navegador.
+
+No permitir que una petición pueda modificar zonas que no estén expresamente autorizadas.
+
+No simular operaciones exitosas.
+
+## Despliegue
+
+El despliegue es exclusivamente manual.
+
+No crear webhooks de despliegue ni rutas que ejecuten comandos Git, Artisan o del sistema como consecuencia de un push o evento externo.
+
+`routes/api.php` y el webhook de auto-despliegue fueron retirados en la Fase 0. No recrear `routes/api.php` con rutas que ejecuten despliegues, ni reintroducir `GITHUB_DEPLOY_SECRET`.
+
+El procedimiento manual está documentado en `docs/despliegue-manual.md`, junto con la configuración externa del antiguo webhook que debe retirarse a mano. No ejecutarlo ni conectarse al VPS.
+
+## Backup
+
+Archivos principales:
+
+- `app/Domain/Backup/BackupService.php`
+- `app/Jobs/CreateBackup.php`
+- `app/Console/Commands/CreateBackup.php`
+- `app/Http/Controllers/DashboardController.php`
+- `config/backup.php`
+- `resources/views/dashboard/backup.blade.php`
+
+Mantener la generación pesada en segundo plano mediante colas.
+
+Requisitos:
+
+- No incluir `storage/app/private/backups` dentro de los directorios respaldados.
+- No incluir el ZIP temporal que se está generando.
+- No recorrer el directorio de backups como origen.
+- Evitar duplicados y colisiones de nombres.
+- Comprobar los resultados de las operaciones ZIP.
+- Usar backup lógico consistente para MariaDB.
+- No copiar directamente `/var/lib/mysql` en caliente.
+- Validar tamaño, integridad y permisos.
+- Mantener los archivos privados.
+- No extraer automáticamente ZIP subidos.
+- No implementar restauraciones destructivas sin diseño, autorización, confirmación y pruebas específicas.
+
+Los backups pueden contener `.env`, claves y datos privados. No registrar su contenido ni exponer sus rutas internas al navegador.
+
+Reglas ya vigentes que deben conservarse:
+
+- Los nombres sin personalizar siguen `rogerlab-YYYYMMDD-HHmmss-pesoMB.zip`; los personalizados se sanitizan y nunca admiten rutas.
+- Los `.env` de proyectos se descubren como directorios de primer nivel bajo `BACKUP_WEB_PATH`; cada selección es una clave generada por el servidor, nunca una ruta recibida del navegador.
+- Los ZIP subidos son puntos de retorno: se validan con `ZipArchive` y no se extraen.
+- No respaldar `/var` completo; mantener las exclusiones de `config/backup.php`.
+- Google Drive: hoy solo se muestra su estado; no hay subida. Requeriría OAuth con refresh token.
+- Las pruebas de Backup deben cubrir autorización, nombres, traversal, ZIP inválidos y colas, sin leer fuentes reales del servidor.
+
+## Docker
+
+El acceso al socket Docker equivale a privilegios muy elevados sobre el host.
+
+- Mantener operaciones permitidas explícitamente.
+- Validar identificadores de contenedor.
+- No aceptar comandos Docker arbitrarios desde el navegador.
+- Añadir timeouts.
+- Registrar operaciones administrativas.
+- Gestionar errores y estados reales.
+
+## Bases de datos
+
+Mantener consultas parametrizadas y validación de identificadores.
+
+Las operaciones de escritura y borrado deben estar protegidas por autorización y validación.
+
+Evitar mostrar tablas o bases de datos para las que el usuario de conexión no tenga permisos.
+
+No ejecutar borrados masivos ni cambios de esquema como parte de pruebas ordinarias.
+
+## Monitorización
+
+Implementar datos reales de CPU, memoria, disco, red y Docker.
+
+No sustituir datos desconocidos por ceros ficticios.
+
+Aplicar:
+
+- Límites temporales.
+- Retención configurable.
+- Índices adecuados.
+- Consultas eficientes.
+- Manejo de datos ausentes.
+- Estados de error visibles.
+
+Evitar recuperar todo el historial para obtener la última medición.
+
+## Validación local
+
+Según los archivos modificados, utilizar:
 
 ```bash
-php8.3 artisan queue:work database --queue=default --sleep=3 --tries=1 --timeout=3600
+php artisan test
+php artisan route:list
+php artisan view:cache
+npm run build
 ```
 
-Despues de desplegar codigo:
+Añadir pruebas específicas para cada operación sensible.
 
-```bash
-php8.3 artisan optimize:clear
-php8.3 artisan queue:restart
-php8.3 artisan config:cache
-```
+No ejecutar comandos de producción, migraciones reales, seeders, restauraciones ni backups completos como validación. `phpunit.xml` fuerza SQLite en memoria; el `.env` local puede apuntar a MySQL, por lo que no deben añadirse pruebas que dependan de él.
 
-Para investigar 502, revisar simultaneamente `storage/logs/laravel.log`, `journalctl -u php8.3-fpm -f`, `/var/log/nginx/error.log`, `free -h`, `df -h` y mensajes OOM de `dmesg`.
+## Diagnóstico
 
-## Estilo de cambios
+Al finalizar cada tarea, informar:
 
-- Mantener cambios pequenos y locales.
-- Seguir patrones existentes de Laravel y Blade.
-- Preferir servicios de dominio para logica de filesystem.
-- Añadir pruebas focalizadas para autorizacion, nombres, traversal, ZIP invalidos y colas cuando se modifique Backup.
-- Validar despues de editar y no ignorar errores de compilacion o de rutas.
+1. Qué se ha implementado.
+2. Qué archivos se han modificado.
+3. Qué pruebas se han ejecutado.
+4. Qué resultados han obtenido.
+5. Qué queda pendiente.
+6. Qué riesgos o decisiones requieren aprobación.
+
+No afirmar que se ha comprobado el VPS ni el entorno de producción si solo se ha trabajado con el repositorio.
